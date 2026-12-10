@@ -1,9 +1,9 @@
 {
+  "encrypted": true,
+  "algorithm": "AES-GCM-256",
+  "kdf": "PBKDF2-SHA256-100000",
   "pageScope": "index_night_tour",
-  "title": "행정동별 야간관광 QnA",
-  "description": "행정동별 야간관광 데이터 및 산출 기준에 대해 질문하세요.",
-  "model": "gemini-3.5-flash-lite",
-  "storeName": "fileSearchStores/githubpagesqnaragstore-xwcevb3i8thb",
-  "storeDisplayName": "github-pages-qna-rag-store-index_night_tour",
-  "apiKey": "AIzaSyBnPeyCmWj1_vm26srAYD2ZTvfrq7cZZfQ"
+  "salt": "LT5xsTFgk93LfT+rU2BR4w==",
+  "iv": "Iq4573sSiEl5Jxbc",
+  "ciphertext": "5gQch+lmoP3WIA2lIQqkTePqstCR+v2ENvYdftHARr1vMgp+Yd0NpCfVeKmGYiIh7UPstXQAUzOzTRM8M8vYK2Aar8YqXaRjoR1QF+45zgbuBWKq51cQQ8QC5w77QYeK5eF6P2bf460jmycO5lelvLT5w+FLkXbs+8eJnsaPEpcuo7XFzLzePtY46lh3UHP882fI/4WpbiYvw6VoJctpIPRqEkv/R7k9XxJhdmzhB2OWHcRD+VqLs+Gh4Q6SEY6/tH7H3UEOKZgay3Vm5UaFJdWFC4wLtkymjCuwZUmmSx96Wt/xBrRlQDg+/6zuwtzbD9g+PSCiKk7Ym57/I7xnS59fctGJXL3nquqBWiAEmvAfxgLWvSgr2Oh8L7ddtkbEVxiLg4Zj0cDkJTU0fmw6HggamgTtEj4J9aIEIj0ajQb1B/frZynstmLimb45sxapsZDWpM6yOsGvlE2W1SwjiuNRmGSQ0c2KeVlTcki9VJnGyPnkOfjSQsd7pQVXsrT7kcMYKbY94oRYhSbEHWMMlehuDHaPjJoUdlUUNy+8"
 }
