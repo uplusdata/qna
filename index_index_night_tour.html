@@ -1,0 +1,1321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>문서 기반 AI QnA (Gemini File Search RAG)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --muted: #64748b;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --danger: #dc2626;
+      --user-msg: #eff6ff;
+      --ai-msg: #f1f5f9;
+      --overlay: rgba(15, 23, 42, 0.55);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    html, body {
+      height: 100%;
+    }
+    body {
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    .container {
+      width: 100%;
+      max-width: none;
+      flex: 1;
+      min-height: 0;
+      margin: 0;
+      padding: clamp(14px, 2.2vh, 28px) clamp(16px, 2.5vw, 40px);
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: clamp(12px, 1.8vh, 20px);
+      flex-wrap: wrap;
+      flex-shrink: 0;
+    }
+    header > div:first-child {
+      flex: 1 1 320px;
+      min-width: 0;
+    }
+    header h1 {
+      margin: 0;
+      font-size: clamp(19px, 1.8vw, 26px);
+      line-height: 1.3;
+    }
+    header p {
+      margin: 4px 0 0;
+      color: var(--muted);
+      font-size: clamp(12.5px, 1.05vw, 14px);
+    }
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .badge {
+      font-size: 12px;
+      padding: 5px 12px;
+      border-radius: 999px;
+      background: #e2e8f0;
+      color: #334155;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+    .badge.ready {
+      background: #dcfce7;
+      color: #166534;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: clamp(14px, 1.8vw, 22px);
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      flex-direction: column;
+    }
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 12px;
+      flex-shrink: 0;
+    }
+    .card-header h2 {
+      margin: 0;
+      font-size: clamp(15px, 1.25vw, 17px);
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, opacity 0.15s;
+    }
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    .btn-primary:disabled {
+      background: #94a3b8;
+      cursor: not-allowed;
+    }
+    .btn-outline {
+      background: #fff;
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    .btn-outline:hover:not(:disabled) {
+      background: #f1f5f9;
+    }
+    .btn-danger {
+      background: #fef2f2;
+      color: var(--danger);
+      border: 1px solid #fecaca;
+    }
+    .btn-danger:hover:not(:disabled) {
+      background: #fee2e2;
+    }
+    .btn-danger:disabled, .btn-outline:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .chat-box {
+      flex: 1;
+      min-height: clamp(220px, 42vh, 1200px);
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding: clamp(12px, 1.5vw, 20px);
+      background: #fafafa;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      margin-bottom: 12px;
+    }
+    .msg {
+      padding: 12px 16px;
+      border-radius: 10px;
+      font-size: clamp(13.5px, 1vw, 15px);
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-width: min(85%, 1100px);
+    }
+    .msg.user {
+      background: var(--user-msg);
+      border: 1px solid #dbeafe;
+      align-self: flex-end;
+    }
+    .msg.ai {
+      background: var(--ai-msg);
+      border: 1px solid var(--border);
+      align-self: flex-start;
+    }
+    .msg.system {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      font-size: 13px;
+      align-self: center;
+      max-width: 100%;
+    }
+    .citation-box {
+      margin-top: 8px;
+      padding-top: 8px;
+      border-top: 1px dashed #cbd5e1;
+      font-size: 12px;
+      color: #475569;
+    }
+    .input-area {
+      display: flex;
+      gap: 8px;
+      align-items: flex-end;
+    }
+    .input-area textarea {
+      width: 100%;
+      padding: 10px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+      resize: vertical;
+      min-height: 54px;
+      max-height: 140px;
+    }
+    .input-area textarea:focus {
+      outline: 2px solid #bfdbfe;
+      border-color: var(--primary);
+    }
+    .input-area button {
+      height: 54px;
+      padding: 0 22px;
+      flex-shrink: 0;
+    }
+
+    /* 모달 공통 */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: var(--overlay);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 1000;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal {
+      background: #fff;
+      border-radius: 14px;
+      width: min(100%, 780px);
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 20px;
+      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    }
+    .modal.small {
+      max-width: 380px;
+    }
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 12px;
+      margin-bottom: 16px;
+    }
+    .modal-header h3 {
+      margin: 0;
+      font-size: 17px;
+    }
+    .close-btn {
+      background: none;
+      font-size: 18px;
+      color: var(--muted);
+      padding: 4px 8px;
+    }
+    .section {
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+    .section:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+    .section h4 {
+      margin: 0 0 10px;
+      font-size: 14px;
+      color: var(--text);
+    }
+    label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    input[type="password"], input[type="text"], select {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    input:focus, select:focus {
+      outline: 2px solid #bfdbfe;
+      border-color: var(--primary);
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 180px;
+      gap: 10px;
+    }
+    @media (max-width: 520px) {
+      .row-2 { grid-template-columns: 1fr; }
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    .hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 6px;
+    }
+    .error-text {
+      font-size: 13px;
+      color: var(--danger);
+      margin-top: 8px;
+      min-height: 18px;
+    }
+    .store-box {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 12px;
+      color: #334155;
+      margin-bottom: 10px;
+      word-break: break-all;
+    }
+    .dropzone {
+      border: 2px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 20px 12px;
+      text-align: center;
+      cursor: pointer;
+      background: #f8fafc;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .dropzone:hover, .dropzone.dragover {
+      border-color: var(--primary);
+      background: #eff6ff;
+    }
+    .dropzone p {
+      margin: 0;
+      font-size: 13px;
+      color: var(--muted);
+    }
+    .dropzone strong {
+      color: var(--primary);
+    }
+    .list-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-top: 12px;
+      padding: 6px 10px;
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      border-radius: 8px 8px 0 0;
+      font-size: 12px;
+    }
+    .list-toolbar label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      margin: 0;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .file-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      max-height: 240px;
+      overflow-y: auto;
+      border: 1px solid var(--border);
+      border-radius: 0 0 8px 8px;
+    }
+    .file-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 13px;
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border);
+      gap: 8px;
+    }
+    .file-item:last-child {
+      border-bottom: none;
+    }
+    .file-item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      flex: 1;
+    }
+    .file-item-left span {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .file-item small {
+      color: #16a34a;
+      font-weight: 600;
+      flex-shrink: 0;
+    }
+    .remove-btn {
+      background: none;
+      color: var(--danger);
+      padding: 2px 6px;
+      font-size: 13px;
+      flex-shrink: 0;
+    }
+    .remove-btn:hover {
+      background: #fee2e2;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1 id="pageTitle">문서 기반 AI QnA (File Search RAG)</h1>
+        <p id="pageDesc">Google File Search Store에 문서를 한 번 인덱싱한 뒤, 질문 시 관련 부분만 자동 검색하여 답변합니다.</p>
+      </div>
+      <div class="header-actions">
+        <span class="badge" id="statusBadge">API 미설정 · 인덱싱 문서 0개</span>
+        <button type="button" class="btn-outline" id="openSettingsBtn">⚙ 설정</button>
+      </div>
+    </header>
+
+    <main class="card">
+      <div class="card-header">
+        <h2>질의응답</h2>
+        <button type="button" class="btn-outline" id="clearChatBtn" style="padding: 5px 10px; font-size: 12px;">대화 초기화</button>
+      </div>
+      <div class="chat-box" id="chatBox">
+        <div class="msg system">우측 상단 [⚙ 설정]에서 비밀번호 입력 후 API 키를 등록하고, Google File Search Store에 QnA 대상 문서를 업로드해 주세요.</div>
+      </div>
+      <div class="input-area">
+        <textarea id="questionInput" placeholder="인덱싱된 문서 내용에 대해 질문하세요. (Enter: 전송, Shift+Enter: 줄바꿈)"></textarea>
+        <button type="button" class="btn-primary" id="sendBtn">질문</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- 1. 설정 진입 비밀번호 확인 모달 -->
+  <div class="modal-backdrop" id="authModal">
+    <div class="modal small">
+      <div class="modal-header">
+        <h3>설정 화면 접근 인증</h3>
+        <button type="button" class="close-btn" id="closeAuthBtn">✕</button>
+      </div>
+      <form id="authForm">
+        <label for="adminPassword">비밀번호를 입력하세요</label>
+        <input type="password" id="adminPassword" placeholder="비밀번호 입력" autocomplete="off" />
+        <div class="error-text" id="authError"></div>
+        <div class="btn-row" style="justify-content: flex-end;">
+          <button type="button" class="btn-outline" id="cancelAuthBtn">취소</button>
+          <button type="submit" class="btn-primary">확인</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 2. 관리자 설정 모달 -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>⚙ 환경 설정 (API 및 Google RAG 저장소)</h3>
+        <button type="button" class="close-btn" id="closeSettingsBtn">✕</button>
+      </div>
+
+      <!-- 0. 페이지 제목 및 안내 문구 설정 -->
+      <div class="section">
+        <h4>1. 페이지 제목 및 안내 문구 수정</h4>
+        <label for="pageTitleInput">페이지 제목</label>
+        <input type="text" id="pageTitleInput" placeholder="예: 야간관광 데이터 AI QnA" style="margin-bottom: 10px;" />
+        <label for="pageDescInput">페이지 설명 문구</label>
+        <input type="text" id="pageDescInput" placeholder="페이지 상단에 표시될 부제목/설명을 입력하세요" />
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="saveUiTextBtn">제목/문구 저장</button>
+          <button type="button" class="btn-outline" id="resetUiTextBtn">기본값 복원</button>
+        </div>
+        <div class="hint" id="uiTextStatus">변경한 제목(브라우저 탭 제목 포함)과 설명 문구는 localStorage에 저장됩니다.</div>
+      </div>
+
+      <!-- 2. API 설정 -->
+      <div class="section">
+        <h4>2. Gemini API 키 입력 및 수정</h4>
+        <label for="apiKeyInput">API Key</label>
+        <div class="row-2">
+          <input type="password" id="apiKeyInput" placeholder="AIzaSy..." autocomplete="off" />
+          <select id="modelSelect">
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+          </select>
+        </div>
+        <div class="btn-row">
+          <button type="button" class="btn-primary" id="saveApiBtn">API 저장 및 연결 확인</button>
+          <button type="button" class="btn-outline" id="toggleKeyVisBtn">키 보기/숨기기</button>
+          <button type="button" class="btn-danger" id="deleteApiBtn">키 삭제</button>
+        </div>
+        <div class="hint" id="apiStatusText">API 키는 현재 브라우저(localStorage)에만 저장됩니다.</div>
+      </div>
+
+      <!-- 2. Google File Search Store 및 문서 관리 -->
+      <div class="section">
+        <h4>3. Google File Search Store (영구 RAG 인덱싱)</h4>
+        <div class="store-box" id="storeInfoBox">연결된 스토어: 없음 (API 저장 또는 파일 업로드 시 자동 생성됩니다)</div>
+        <div class="btn-row" style="margin-top: 0; margin-bottom: 12px;">
+          <button type="button" class="btn-outline" id="refreshStoreBtn" style="padding: 6px 10px; font-size: 12px;">목록 새로고침</button>
+          <button type="button" class="btn-danger" id="resetStoreBtn" style="padding: 6px 10px; font-size: 12px;">스토어 초기화(전체 삭제)</button>
+        </div>
+
+        <div class="dropzone" id="dropzone">
+          <p><strong>클릭</strong>하거나 Google 서버에 인덱싱할 파일을 드래그하세요 (여러 파일 동시 선택 가능)</p>
+          <p style="margin-top: 4px; font-size: 12px;">지원: DOCX, TXT, CSV, XLS, XLSX, PDF, MD, JSON, HTML 등 (최대 100MB/파일)</p>
+          <input
+            type="file"
+            id="fileInput"
+            multiple
+            accept=".docx,.txt,.csv,.xls,.xlsx,.pdf,.md,.json,.html,.htm"
+            style="display:none;"
+          />
+        </div>
+
+        <div id="docListWrapper" style="display: none;">
+          <div class="list-toolbar">
+            <label>
+              <input type="checkbox" id="selectAllDocsCheckbox" />
+              <span id="docCountLabel">전체 선택 (0개)</span>
+            </label>
+            <button type="button" class="btn-danger" id="deleteSelectedBtn" style="padding: 4px 10px; font-size: 12px;" disabled>선택 삭제</button>
+          </div>
+          <ul class="file-list" id="fileList"></ul>
+        </div>
+
+        <div class="hint" id="uploadStatusText">한 번 업로드하면 Google 서버에 청킹·임베딩되어 새로고침 후에도 유지됩니다.</div>
+      </div>
+
+      <div style="display: flex; justify-content: flex-end; margin-top: 12px;">
+        <button type="button" class="btn-primary" id="doneSettingsBtn">설정 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const SETTINGS_PASSWORD = "lguplus";
+    // 현재 HTML 파일 경로(파일명) 기준으로 독립적인 저장소 및 스토어 식별자 생성
+    const PAGE_SCOPE_ID = (() => {
+      const path = (window.location.pathname || "").replace(/\/g, "/");
+      const lastSeg = path.split("/").filter(Boolean).pop() || "index.html";
+      const cleanName = lastSeg.replace(/\.html?$/i, "").replace(/[^a-zA-Z0-9_-]/g, "_");
+      return cleanName || "default";
+    })();
+    const STORAGE_PREFIX = `qna_${PAGE_SCOPE_ID}_`;
+    const STORAGE_API_KEY = `${STORAGE_PREFIX}gemini_api_key`;
+    const STORAGE_MODEL_KEY = `${STORAGE_PREFIX}gemini_model`;
+    const STORAGE_STORE_NAME = `${STORAGE_PREFIX}file_search_store_name`;
+    const STORAGE_PAGE_TITLE = `${STORAGE_PREFIX}page_title`;
+    const STORAGE_PAGE_DESC = `${STORAGE_PREFIX}page_desc`;
+    const DEFAULT_PAGE_TITLE = "문서 기반 AI QnA (File Search RAG)";
+    const DEFAULT_PAGE_DESC = "Google File Search Store에 문서를 한 번 인덱싱한 뒤, 질문 시 관련 부분만 자동 검색하여 답변합니다.";
+    const STORE_DISPLAY_NAME = `github-pages-qna-rag-store-${PAGE_SCOPE_ID}`;
+    const API_BASE = "https://generativelanguage.googleapis.com";
+
+    const EXT_MIME_MAP = {
+      docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      txt: "text/plain",
+      csv: "text/csv",
+      xls: "application/vnd.ms-excel",
+      xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      pdf: "application/pdf",
+      md: "text/markdown",
+      json: "application/json",
+      html: "text/html",
+      htm: "text/html"
+    };
+
+    // 상태
+    let indexedDocs = []; // [{ name, displayName }]
+    let selectedDocNames = new Set();
+    let chatHistory = [];
+
+    // DOM
+    const pageTitleEl = document.getElementById("pageTitle");
+    const pageDescEl = document.getElementById("pageDesc");
+    const pageTitleInput = document.getElementById("pageTitleInput");
+    const pageDescInput = document.getElementById("pageDescInput");
+    const saveUiTextBtn = document.getElementById("saveUiTextBtn");
+    const resetUiTextBtn = document.getElementById("resetUiTextBtn");
+    const uiTextStatus = document.getElementById("uiTextStatus");
+    const statusBadge = document.getElementById("statusBadge");
+    const openSettingsBtn = document.getElementById("openSettingsBtn");
+    const clearChatBtn = document.getElementById("clearChatBtn");
+    const chatBox = document.getElementById("chatBox");
+    const questionInput = document.getElementById("questionInput");
+    const sendBtn = document.getElementById("sendBtn");
+
+    const authModal = document.getElementById("authModal");
+    const authForm = document.getElementById("authForm");
+    const adminPassword = document.getElementById("adminPassword");
+    const authError = document.getElementById("authError");
+    const closeAuthBtn = document.getElementById("closeAuthBtn");
+    const cancelAuthBtn = document.getElementById("cancelAuthBtn");
+
+    const settingsModal = document.getElementById("settingsModal");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+    const doneSettingsBtn = document.getElementById("doneSettingsBtn");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const modelSelect = document.getElementById("modelSelect");
+    const saveApiBtn = document.getElementById("saveApiBtn");
+    const toggleKeyVisBtn = document.getElementById("toggleKeyVisBtn");
+    const deleteApiBtn = document.getElementById("deleteApiBtn");
+    const apiStatusText = document.getElementById("apiStatusText");
+
+    const storeInfoBox = document.getElementById("storeInfoBox");
+    const refreshStoreBtn = document.getElementById("refreshStoreBtn");
+    const resetStoreBtn = document.getElementById("resetStoreBtn");
+    const dropzone = document.getElementById("dropzone");
+    const fileInput = document.getElementById("fileInput");
+    const docListWrapper = document.getElementById("docListWrapper");
+    const selectAllDocsCheckbox = document.getElementById("selectAllDocsCheckbox");
+    const docCountLabel = document.getElementById("docCountLabel");
+    const deleteSelectedBtn = document.getElementById("deleteSelectedBtn");
+    const fileList = document.getElementById("fileList");
+    const uploadStatusText = document.getElementById("uploadStatusText");
+
+    function getApiKey() {
+      return (localStorage.getItem(STORAGE_API_KEY) || "").trim();
+    }
+
+    function resolveMimeType(file) {
+      const ext = (file.name.split(".").pop() || "").toLowerCase();
+      if (EXT_MIME_MAP[ext]) return EXT_MIME_MAP[ext];
+      if (file.type && file.type.includes("/")) return file.type;
+      return "application/octet-stream";
+    }
+
+    async function parseJsonOrThrow(response, fallbackMessage) {
+      const rawText = await response.text();
+      let parsed = null;
+      if (rawText) {
+        try {
+          parsed = JSON.parse(rawText);
+        } catch (_) {
+          parsed = null;
+        }
+      }
+      if (!response.ok) {
+        const apiMsg = parsed?.error?.message || rawText || `${fallbackMessage} (${response.status})`;
+        throw new Error(apiMsg);
+      }
+      if (!parsed) {
+        throw new Error(rawText || fallbackMessage);
+      }
+      return parsed;
+    }
+
+    function updateHeaderStatus() {
+      const hasKey = Boolean(getApiKey());
+      const storeName = localStorage.getItem(STORAGE_STORE_NAME);
+      const keyLabel = hasKey ? "API 연결됨" : "API 미설정";
+      statusBadge.textContent = `${keyLabel} · 인덱싱 문서 ${indexedDocs.length}개`;
+      if (hasKey && storeName && indexedDocs.length > 0) {
+        statusBadge.classList.add("ready");
+      } else {
+        statusBadge.classList.remove("ready");
+      }
+    }
+
+    // 1. FileSearchStore 조회 또는 생성
+    async function ensureFileSearchStore(apiKey) {
+      let savedStore = localStorage.getItem(STORAGE_STORE_NAME);
+      if (savedStore) {
+        const checkRes = await fetch(`${API_BASE}/v1beta/${savedStore}`, {
+          headers: { "x-goog-api-key": apiKey }
+        });
+        if (checkRes.ok) {
+          storeInfoBox.textContent = `연결된 스토어: ${savedStore}`;
+          return savedStore;
+        }
+        localStorage.removeItem(STORAGE_STORE_NAME);
+      }
+
+      const listRes = await fetch(`${API_BASE}/v1beta/fileSearchStores`, {
+        headers: { "x-goog-api-key": apiKey }
+      });
+      const listData = await parseJsonOrThrow(listRes, "스토어 목록 조회 실패");
+      const existing = (listData.fileSearchStores || []).find(
+        (s) => s.displayName === STORE_DISPLAY_NAME
+      );
+      if (existing?.name) {
+        localStorage.setItem(STORAGE_STORE_NAME, existing.name);
+        storeInfoBox.textContent = `연결된 스토어: ${existing.name}`;
+        return existing.name;
+      }
+
+      const createRes = await fetch(`${API_BASE}/v1beta/fileSearchStores`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          displayName: STORE_DISPLAY_NAME
+        })
+      });
+      const createData = await parseJsonOrThrow(createRes, "스토어 생성 실패");
+      localStorage.setItem(STORAGE_STORE_NAME, createData.name);
+      storeInfoBox.textContent = `연결된 스토어: ${createData.name}`;
+      return createData.name;
+    }
+
+    // 2. 스토어 내 인덱싱된 문서 전체 목록 불러오기 (pageSize=20 제한 준수 + 페이지네이션)
+    async function fetchStoreDocuments() {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        indexedDocs = [];
+        selectedDocNames.clear();
+        renderDocList();
+        updateHeaderStatus();
+        return;
+      }
+      try {
+        const storeName = await ensureFileSearchStore(apiKey);
+        let allDocs = [];
+        let pageToken = "";
+
+        do {
+          const url = new URL(`${API_BASE}/v1beta/${storeName}/documents`);
+          url.searchParams.set("pageSize", "20");
+          if (pageToken) {
+            url.searchParams.set("pageToken", pageToken);
+          }
+
+          const res = await fetch(url.toString(), {
+            headers: { "x-goog-api-key": apiKey }
+          });
+          const data = await parseJsonOrThrow(res, "문서 목록 조회 실패");
+          const pageDocs = (data.documents || []).map((doc) => ({
+            name: doc.name,
+            displayName: doc.displayName || doc.name.split("/").pop()
+          }));
+          allDocs = allDocs.concat(pageDocs);
+          pageToken = data.nextPageToken || "";
+        } while (pageToken);
+
+        indexedDocs = allDocs;
+        // 현재 목록에 없는 선택 항목 정리
+        const validSet = new Set(indexedDocs.map((d) => d.name));
+        selectedDocNames = new Set([...selectedDocNames].filter((name) => validSet.has(name)));
+      } catch (err) {
+        storeInfoBox.textContent = `스토어 연결 오류: ${err.message}`;
+        indexedDocs = [];
+        selectedDocNames.clear();
+      }
+      renderDocList();
+      updateHeaderStatus();
+    }
+
+    // 3. Long-Running Operation 폴링 (청킹·임베딩 완료 대기)
+    async function pollOperation(operationName, apiKey) {
+      const cleanOpName = operationName.replace(/^\/+/, "");
+      for (let i = 0; i < 60; i++) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const res = await fetch(`${API_BASE}/v1beta/${cleanOpName}`, {
+          headers: { "x-goog-api-key": apiKey }
+        });
+        const op = await parseJsonOrThrow(res, "인덱싱 상태 확인 실패");
+        if (op.done) {
+          if (op.error) {
+            throw new Error(op.error.message || "파일 인덱싱 중 오류가 발생했습니다.");
+          }
+          return op;
+        }
+      }
+      throw new Error("파일 인덱싱 대기 시간이 초과되었습니다. 잠시 후 새로고침해 확인하세요.");
+    }
+
+    // multipart/related 본문 생성 (메타데이터 JSON + 파일 바이너리)
+    function buildMultipartRelatedBody(metadataObj, file, mimeType, boundary) {
+      const encoder = new TextEncoder();
+      const metaPartHeader = encoder.encode(
+        `--${boundary}\r\n` +
+        `Content-Type: application/json; charset=UTF-8\r\n\r\n` +
+        `${JSON.stringify(metadataObj)}\r\n`
+      );
+      const filePartHeader = encoder.encode(
+        `--${boundary}\r\n` +
+        `Content-Type: ${mimeType}\r\n\r\n`
+      );
+      const closingBoundary = encoder.encode(`\r\n--${boundary}--\r\n`);
+
+      return new Blob([metaPartHeader, filePartHeader, file, closingBoundary], {
+        type: `multipart/related; boundary=${boundary}`
+      });
+    }
+
+    // 4. 여러 파일 순차 업로드 및 인덱싱
+    async function uploadFilesToStore(fileListInput) {
+      const apiKey = getApiKey();
+      if (!apiKey) {
+        alert("먼저 위에서 Gemini API 키를 입력하고 저장하세요.");
+        apiKeyInput.focus();
+        return;
+      }
+
+      const files = Array.from(fileListInput || []);
+      if (files.length === 0) return;
+
+      let storeName;
+      try {
+        uploadStatusText.textContent = "Google File Search Store 연결 중...";
+        storeName = await ensureFileSearchStore(apiKey);
+      } catch (err) {
+        uploadStatusText.textContent = `스토어 준비 실패: ${err.message}`;
+        return;
+      }
+
+      let successCount = 0;
+      const failedList = [];
+
+      for (let idx = 0; idx < files.length; idx++) {
+        const file = files[idx];
+        const progressPrefix = files.length > 1 ? `(${idx + 1}/${files.length}) ` : "";
+        try {
+          uploadStatusText.textContent = `${progressPrefix}'${file.name}' 업로드 및 청킹·임베딩 중...`;
+          const mimeType = resolveMimeType(file);
+          const boundary = "boundary_" + Date.now() + "_" + Math.random().toString(16).slice(2);
+          const bodyBlob = buildMultipartRelatedBody(
+            {
+              displayName: file.name
+            },
+            file,
+            mimeType,
+            boundary
+          );
+
+          const uploadRes = await fetch(
+            `${API_BASE}/upload/v1beta/${storeName}:uploadToFileSearchStore?uploadType=multipart`,
+            {
+              method: "POST",
+              headers: {
+                "Content-Type": `multipart/related; boundary=${boundary}`,
+                "x-goog-api-key": apiKey
+              },
+              body: bodyBlob
+            }
+          );
+
+          const opData = await parseJsonOrThrow(uploadRes, "업로드 실패");
+          if (!opData.done && opData.name) {
+            await pollOperation(opData.name, apiKey);
+          }
+
+          successCount++;
+          uploadStatusText.textContent = `${progressPrefix}'${file.name}' 인덱싱 완료!`;
+        } catch (err) {
+          failedList.push(`- ${file.name}: ${err.message}`);
+          uploadStatusText.textContent = `${progressPrefix}'${file.name}' 실패: ${err.message}`;
+        }
+      }
+
+      await fetchStoreDocuments();
+
+      if (failedList.length > 0) {
+        alert(`일부 파일 업로드에 실패했습니다 (성공 ${successCount}개 / 실패 ${failedList.length}개):\n\n${failedList.join("\n")}`);
+      } else if (successCount > 0) {
+        uploadStatusText.textContent = `총 ${successCount}개 파일 인덱싱이 완료되었습니다!`;
+      }
+
+      if (indexedDocs.length > 0 && successCount > 0) {
+        appendMessage("system", `Google RAG 저장소에 문서 ${indexedDocs.length}개가 인덱싱되었습니다. 이제 질문을 입력하세요.`);
+      }
+    }
+
+    // 5. 개별 문서 삭제
+    async function deleteStoreDocument(docName, displayName) {
+      const apiKey = getApiKey();
+      if (!apiKey) return;
+      if (!confirm(`'${displayName}' 문서를 Google RAG 저장소에서 삭제하시겠습니까?`)) return;
+
+      try {
+        uploadStatusText.textContent = `'${displayName}' 삭제 중...`;
+        const res = await fetch(`${API_BASE}/v1beta/${docName}?force=true`, {
+          method: "DELETE",
+          headers: { "x-goog-api-key": apiKey }
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          throw new Error(errText || `삭제 실패 (${res.status})`);
+        }
+        selectedDocNames.delete(docName);
+        uploadStatusText.textContent = `'${displayName}' 삭제 완료.`;
+        await fetchStoreDocuments();
+      } catch (err) {
+        alert(`문서 삭제 오류: ${err.message}`);
+      }
+    }
+
+    // 5-2. 선택된 여러 문서 일괄 삭제
+    deleteSelectedBtn.addEventListener("click", async () => {
+      const apiKey = getApiKey();
+      if (!apiKey || selectedDocNames.size === 0) return;
+
+      const targets = indexedDocs.filter((d) => selectedDocNames.has(d.name));
+      if (!confirm(`선택한 문서 ${targets.length}개를 Google RAG 저장소에서 모두 삭제하시겠습니까?`)) return;
+
+      deleteSelectedBtn.disabled = true;
+      let deleted = 0;
+
+      for (let i = 0; i < targets.length; i++) {
+        const doc = targets[i];
+        try {
+          uploadStatusText.textContent = `선택 문서 삭제 중 (${i + 1}/${targets.length}): '${doc.displayName}'...`;
+          const res = await fetch(`${API_BASE}/v1beta/${doc.name}?force=true`, {
+            method: "DELETE",
+            headers: { "x-goog-api-key": apiKey }
+          });
+          if (!res.ok) {
+            const errText = await res.text();
+            throw new Error(errText || `삭제 실패 (${res.status})`);
+          }
+          selectedDocNames.delete(doc.name);
+          deleted++;
+        } catch (err) {
+          alert(`'${doc.displayName}' 삭제 실패: ${err.message}`);
+        }
+      }
+
+      uploadStatusText.textContent = `선택한 문서 ${deleted}개 삭제 완료.`;
+      await fetchStoreDocuments();
+    });
+
+    // 6. 스토어 전체 초기화
+    resetStoreBtn.addEventListener("click", async () => {
+      const apiKey = getApiKey();
+      const storeName = localStorage.getItem(STORAGE_STORE_NAME);
+      if (!apiKey || !storeName) return;
+      if (!confirm("스토어와 인덱싱된 모든 문서를 삭제하고 새로 생성할까요?")) return;
+
+      try {
+        uploadStatusText.textContent = "스토어 초기화 중...";
+        await fetch(`${API_BASE}/v1beta/${storeName}?force=true`, {
+          method: "DELETE",
+          headers: { "x-goog-api-key": apiKey }
+        });
+        localStorage.removeItem(STORAGE_STORE_NAME);
+        indexedDocs = [];
+        selectedDocNames.clear();
+        renderDocList();
+        await fetchStoreDocuments();
+        uploadStatusText.textContent = "새 스토어로 초기화되었습니다.";
+      } catch (err) {
+        alert(`스토어 초기화 실패: ${err.message}`);
+      }
+    });
+
+    function syncSelectionUI() {
+      const total = indexedDocs.length;
+      const selectedCount = selectedDocNames.size;
+      docCountLabel.textContent = `전체 선택 (${selectedCount}/${total}개)`;
+      selectAllDocsCheckbox.checked = total > 0 && selectedCount === total;
+      selectAllDocsCheckbox.indeterminate = selectedCount > 0 && selectedCount < total;
+      deleteSelectedBtn.disabled = selectedCount === 0;
+    }
+
+    selectAllDocsCheckbox.addEventListener("change", (e) => {
+      if (e.target.checked) {
+        indexedDocs.forEach((doc) => selectedDocNames.add(doc.name));
+      } else {
+        selectedDocNames.clear();
+      }
+      renderDocList();
+    });
+
+    function renderDocList() {
+      fileList.innerHTML = "";
+      if (indexedDocs.length === 0) {
+        docListWrapper.style.display = "none";
+        return;
+      }
+
+      docListWrapper.style.display = "block";
+      indexedDocs.forEach((doc) => {
+        const li = document.createElement("li");
+        li.className = "file-item";
+        const isChecked = selectedDocNames.has(doc.name);
+        li.innerHTML = `
+          <div class="file-item-left">
+            <input type="checkbox" class="doc-checkbox" ${isChecked ? "checked" : ""} />
+            <span title="${doc.displayName}">${doc.displayName}</span>
+          </div>
+          <small>인덱싱됨</small>
+          <button type="button" class="remove-btn" title="이 문서 삭제">삭제</button>
+        `;
+
+        li.querySelector(".doc-checkbox").addEventListener("change", (e) => {
+          if (e.target.checked) {
+            selectedDocNames.add(doc.name);
+          } else {
+            selectedDocNames.delete(doc.name);
+          }
+          syncSelectionUI();
+        });
+
+        li.querySelector(".remove-btn").addEventListener("click", () => {
+          deleteStoreDocument(doc.name, doc.displayName);
+        });
+        fileList.appendChild(li);
+      });
+
+      syncSelectionUI();
+    }
+
+    // 인증 모달 제어
+    openSettingsBtn.addEventListener("click", () => {
+      adminPassword.value = "";
+      authError.textContent = "";
+      authModal.classList.add("open");
+      setTimeout(() => adminPassword.focus(), 50);
+    });
+
+    function closeAuthModal() {
+      authModal.classList.remove("open");
+    }
+    closeAuthBtn.addEventListener("click", closeAuthModal);
+    cancelAuthBtn.addEventListener("click", closeAuthModal);
+
+    authForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (adminPassword.value === SETTINGS_PASSWORD) {
+        closeAuthModal();
+        pageTitleInput.value = localStorage.getItem(STORAGE_PAGE_TITLE) || DEFAULT_PAGE_TITLE;
+        pageDescInput.value = localStorage.getItem(STORAGE_PAGE_DESC) || DEFAULT_PAGE_DESC;
+        uiTextStatus.textContent = "변경한 제목(브라우저 탭 제목 포함)과 설명 문구는 localStorage에 저장됩니다.";
+        apiKeyInput.type = "password";
+        apiKeyInput.value = getApiKey();
+        settingsModal.classList.add("open");
+        if (getApiKey()) {
+          await fetchStoreDocuments();
+        }
+      } else {
+        authError.textContent = "비밀번호가 올바르지 않습니다.";
+        adminPassword.select();
+      }
+    });
+
+    function closeSettingsModal() {
+      settingsModal.classList.remove("open");
+      updateHeaderStatus();
+    }
+    closeSettingsBtn.addEventListener("click", closeSettingsModal);
+    doneSettingsBtn.addEventListener("click", closeSettingsModal);
+
+    // API 키 저장 / 수정 / 삭제
+    saveApiBtn.addEventListener("click", async () => {
+      const val = apiKeyInput.value.trim();
+      if (!val) {
+        apiStatusText.textContent = "API 키를 입력해 주세요.";
+        apiKeyInput.focus();
+        return;
+      }
+      localStorage.setItem(STORAGE_API_KEY, val);
+      localStorage.setItem(STORAGE_MODEL_KEY, modelSelect.value);
+      apiStatusText.textContent = "API 키 저장 완료. Google File Search Store를 확인 중입니다...";
+      await fetchStoreDocuments();
+      apiStatusText.textContent = "API 연결 및 RAG 저장소 동기화가 완료되었습니다.";
+    });
+
+    modelSelect.addEventListener("change", () => {
+      localStorage.setItem(STORAGE_MODEL_KEY, modelSelect.value);
+    });
+
+    toggleKeyVisBtn.addEventListener("click", () => {
+      apiKeyInput.type = apiKeyInput.type === "password" ? "text" : "password";
+    });
+
+    deleteApiBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_API_KEY);
+      localStorage.removeItem(STORAGE_STORE_NAME);
+      apiKeyInput.value = "";
+      indexedDocs = [];
+      selectedDocNames.clear();
+      renderDocList();
+      storeInfoBox.textContent = "연결된 스토어: 없음";
+      apiStatusText.textContent = "저장된 API 키가 삭제되었습니다.";
+      updateHeaderStatus();
+    });
+
+    refreshStoreBtn.addEventListener("click", fetchStoreDocuments);
+
+    // 드래그 앤 드롭 업로드
+    dropzone.addEventListener("click", () => fileInput.click());
+    fileInput.addEventListener("change", (e) => {
+      if (e.target.files?.length) uploadFilesToStore(e.target.files);
+      fileInput.value = "";
+    });
+    dropzone.addEventListener("dragover", (e) => {
+      e.preventDefault();
+      dropzone.classList.add("dragover");
+    });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("dragover"));
+    dropzone.addEventListener("drop", (e) => {
+      e.preventDefault();
+      dropzone.classList.remove("dragover");
+      if (e.dataTransfer?.files?.length) uploadFilesToStore(e.dataTransfer.files);
+    });
+
+    clearChatBtn.addEventListener("click", () => {
+      chatHistory = [];
+      chatBox.innerHTML = `<div class="msg system">대화 내역이 초기화되었습니다. 인덱싱된 문서를 기준으로 질문해 주세요.</div>`;
+    });
+
+    function appendMessage(type, text, sources = []) {
+      const div = document.createElement("div");
+      div.className = `msg ${type}`;
+      div.textContent = text;
+
+      if (sources.length > 0) {
+        const cite = document.createElement("div");
+        cite.className = "citation-box";
+        cite.textContent = `📎 참고 출처: ${sources.join(", ")}`;
+        div.appendChild(cite);
+      }
+
+      chatBox.appendChild(div);
+      chatBox.scrollTop = chatBox.scrollHeight;
+      return div;
+    }
+
+    function cleanPlainTextOutput(text) {
+      return text
+        .replace(/^#{1,6}\s*/gm, "")
+        .replace(/^---+\s*$/gm, "")
+        .replace(/\*\*(.*?)\*\*/g, "$1")
+        .replace(/__(.*?)__/g, "$1")
+        .replace(/^\s*\*\s+/gm, "· ")
+        .replace(/\*/g, "")
+        .replace(/\n{3,}/g, "\n\n")
+        .trim();
+    }
+
+    // 7. File Search Tool을 사용한 경량 QnA 요청
+    async function askQuestion() {
+      const apiKey = getApiKey();
+      const rawModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gemini-3.5-flash-lite";
+      const model = rawModel.startsWith("gemini-2.5-") ? "gemini-3.5-flash-lite" : rawModel;
+      const storeName = localStorage.getItem(STORAGE_STORE_NAME);
+      const question = questionInput.value.trim();
+
+      if (!apiKey) {
+        alert("설정 화면에서 Gemini API 키를 먼저 등록하세요.");
+        openSettingsBtn.click();
+        return;
+      }
+      if (!storeName || indexedDocs.length === 0) {
+        alert("설정 화면에서 QnA 대상 문서를 1개 이상 업로드해 인덱싱하세요.");
+        openSettingsBtn.click();
+        return;
+      }
+      if (!question) return;
+
+      questionInput.value = "";
+      appendMessage("user", question);
+      const loadingEl = appendMessage("ai", "File Search 저장소에서 관련 문단을 검색해 답변을 생성 중입니다...");
+
+      sendBtn.disabled = true;
+      questionInput.disabled = true;
+
+      const systemInstruction = [
+        "당신은 File Search 도구로 검색된 문서 조각만을 근거로 정확히 답변하는 QnA 어시스턴트입니다.",
+        "규칙 1: 검색된 문서에 근거가 없는 내용은 추측하지 말고 '등록된 문서에서 해당 내용을 확인할 수 없습니다.'라고 답하세요.",
+        "규칙 2: 한국어로 명확하고 구조화하여 답변하세요.",
+        "규칙 3: #, *, -, **, ``` 같은 마크다운 특수기호를 절대 사용하지 마세요. 제목은 [1. 항목명]처럼 대괄호나 숫자로 쓰고, 목록은 · 기호와 줄바꿈으로만 표현하세요."
+      ].join("\n");
+
+      const contents = [
+        ...chatHistory.map((m) => ({
+          role: m.role,
+          parts: [{ text: m.text }]
+        })),
+        {
+          role: "user",
+          parts: [{ text: question }]
+        }
+      ];
+
+      try {
+        const response = await fetch(
+          `${API_BASE}/v1beta/models/${encodeURIComponent(model)}:generateContent`,
+          {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-goog-api-key": apiKey
+            },
+            body: JSON.stringify({
+              systemInstruction: {
+                parts: [{ text: systemInstruction }]
+              },
+              contents,
+              tools: [
+                {
+                  fileSearch: {
+                    fileSearchStoreNames: [storeName]
+                  }
+                }
+              ],
+              generationConfig: {
+                temperature: 0.2
+              }
+            })
+          }
+        );
+
+        const data = await parseJsonOrThrow(response, "응답 생성 실패");
+        const candidate = data?.candidates?.[0];
+        const rawAnswerText =
+          candidate?.content?.parts?.map((p) => p.text || "").join("\n") ||
+          "응답을 생성하지 못했습니다.";
+        const answerText = cleanPlainTextOutput(rawAnswerText);
+
+        const chunks = candidate?.groundingMetadata?.groundingChunks || [];
+        const sourceTitles = [
+          ...new Set(
+            chunks
+              .map((c) => c?.retrievedContext?.title)
+              .filter(Boolean)
+          )
+        ];
+
+        loadingEl.textContent = answerText;
+        if (sourceTitles.length > 0) {
+          const cite = document.createElement("div");
+          cite.className = "citation-box";
+          cite.textContent = `📎 참고 출처: ${sourceTitles.join(", ")}`;
+          loadingEl.appendChild(cite);
+        }
+
+        chatHistory.push({ role: "user", text: question });
+        chatHistory.push({ role: "model", text: answerText });
+      } catch (err) {
+        loadingEl.textContent = `오류가 발생했습니다: ${err.message}`;
+      } finally {
+        sendBtn.disabled = false;
+        questionInput.disabled = false;
+        questionInput.focus();
+      }
+    }
+
+    sendBtn.addEventListener("click", askQuestion);
+    questionInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        askQuestion();
+      }
+    });
+
+    function applyPageBranding() {
+      const savedTitle = (localStorage.getItem(STORAGE_PAGE_TITLE) || "").trim() || DEFAULT_PAGE_TITLE;
+      const savedDesc = (localStorage.getItem(STORAGE_PAGE_DESC) || "").trim() || DEFAULT_PAGE_DESC;
+      pageTitleEl.textContent = savedTitle;
+      pageDescEl.textContent = savedDesc;
+      document.title = savedTitle;
+    }
+
+    saveUiTextBtn.addEventListener("click", () => {
+      const nextTitle = pageTitleInput.value.trim() || DEFAULT_PAGE_TITLE;
+      const nextDesc = pageDescInput.value.trim() || DEFAULT_PAGE_DESC;
+      localStorage.setItem(STORAGE_PAGE_TITLE, nextTitle);
+      localStorage.setItem(STORAGE_PAGE_DESC, nextDesc);
+      pageTitleInput.value = nextTitle;
+      pageDescInput.value = nextDesc;
+      applyPageBranding();
+      uiTextStatus.textContent = "페이지 제목과 설명 문구가 저장되었습니다.";
+    });
+
+    resetUiTextBtn.addEventListener("click", () => {
+      localStorage.removeItem(STORAGE_PAGE_TITLE);
+      localStorage.removeItem(STORAGE_PAGE_DESC);
+      pageTitleInput.value = DEFAULT_PAGE_TITLE;
+      pageDescInput.value = DEFAULT_PAGE_DESC;
+      applyPageBranding();
+      uiTextStatus.textContent = "기본 제목과 설명 문구로 복원되었습니다.";
+    });
+
+    (async function init() {
+      applyPageBranding();
+      const savedKey = getApiKey();
+      let savedModel = localStorage.getItem(STORAGE_MODEL_KEY) || "gemini-3.5-flash-lite";
+      if (savedModel.startsWith("gemini-2.5-")) {
+        savedModel = "gemini-3.5-flash-lite";
+        localStorage.setItem(STORAGE_MODEL_KEY, savedModel);
+      }
+      apiKeyInput.value = savedKey;
+      if (![...modelSelect.options].some(o => o.value === savedModel)) {
+        const opt = document.createElement("option");
+        opt.value = savedModel;
+        opt.textContent = savedModel;
+        modelSelect.appendChild(opt);
+      }
+      modelSelect.value = savedModel;
+      if (savedKey) {
+        await fetchStoreDocuments();
+      } else {
+        updateHeaderStatus();
+      }
+    })();
+  </script>
+</body>
+</html>
