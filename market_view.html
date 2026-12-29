@@ -1,0 +1,734 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>전국 상권 · CELL_ID 조회 지도</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<style>
+:root {
+  --navy: #12213b;
+  --blue: #2563eb;
+  --line: #dce4ef;
+  --soft: #f5f8fc;
+  --text: #26354a;
+  --muted: #6a778d;
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; font: 13px/1.45 'Malgun Gothic', 'Apple SD Gothic Neo', system-ui, sans-serif; color: var(--text); background: #eaf0f7; }
+body { display: flex; flex-direction: column; overflow: hidden; }
+button, input, select { font: inherit; }
+button {
+  border: 1px solid #ced8e6; border-radius: 7px; background: #fff; color: var(--text);
+  padding: 6px 10px; cursor: pointer; white-space: nowrap; font-weight: 600;
+}
+button:hover:not(:disabled) { background: #eaf2ff; border-color: #9bb9e8; }
+button:disabled { opacity: .45; cursor: not-allowed; }
+.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+.primary:hover:not(:disabled) { background: #1d4ed8; color: #fff; }
+.brand {
+  flex: 0 0 auto; background: var(--navy); color: #fff;
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 16px; flex-wrap: wrap;
+}
+.brand h1 { font-size: 17px; font-weight: 750; letter-spacing: -.4px; margin: 0; }
+.brand small { display: block; font-size: 11px; font-weight: 400; color: #b9c8de; }
+.top-actions { display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.import-label {
+  cursor: pointer; border-radius: 7px; padding: 6px 11px; background: #eef5ff; color: #1d4ed8; font-weight: 700; display: inline-flex; align-items: center; gap: 4px;
+}
+.notice {
+  flex: 0 0 auto; padding: 6px 16px; background: #eef3ff; border-bottom: 1px solid var(--line);
+  font-size: 12px; min-height: 30px; display: flex; align-items: center;
+}
+.notice.good { background: #ebf8ef; color: #166534; }
+.notice.bad { background: #fff3f1; color: #b91c1c; }
+
+.layout {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: 310px minmax(400px, 1fr);
+  gap: 8px; padding: 8px;
+}
+.panel {
+  background: #fff; border: 1px solid #d6e0ed; border-radius: 11px;
+  box-shadow: 0 2px 8px rgba(32, 55, 90, .06); overflow: hidden; display: flex; flex-direction: column; min-height: 0;
+}
+.panel-heading {
+  font-weight: 750; font-size: 13px; border-bottom: 1px solid #e5ebf3; padding: 10px 13px;
+  display: flex; justify-content: space-between; align-items: center;
+}
+.content { padding: 10px 12px; flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.section { padding-bottom: 8px; border-bottom: 1px solid #edf0f5; }
+.section:last-child { border-bottom: 0; padding-bottom: 0; }
+label { display: block; font-size: 11px; color: #596b84; margin: 6px 0 3px; font-weight: 700; }
+label:first-child { margin-top: 0; }
+input, select {
+  border: 1px solid #d3dce9; border-radius: 6px; padding: 6px 8px; width: 100%; background: #fff; color: var(--text);
+}
+input:focus, select:focus { outline: 2px solid #93c5fd; border-color: var(--blue); }
+.row { display: flex; gap: 6px; align-items: center; }
+.row > * { flex: 1; min-width: 0; }
+.muted { font-size: 11px; color: var(--muted); }
+.stats {
+  background: #f4f8ff; border: 1px solid #dce7f7; border-radius: 8px; padding: 8px 10px;
+  font-size: 11px; line-height: 1.7;
+}
+.stats b { color: #1e40af; }
+.site-list {
+  flex: 1; min-height: 140px; overflow: auto; border: 1px solid #e6ecf4; border-radius: 8px;
+}
+.site-item {
+  display: block; width: 100%; border: 0; border-bottom: 1px solid #edf0f6; border-radius: 0;
+  padding: 9px 10px; text-align: left; white-space: normal; background: #fff; font-weight: 400;
+}
+.site-item:hover { background: #f1f6ff; }
+.site-item.active { background: #e8f1ff; border-left: 4px solid var(--blue); }
+.site-name { font-size: 12.5px; font-weight: 750; color: #17253b; margin-bottom: 2px; }
+.empty { padding: 22px 12px; text-align: center; color: var(--muted); font-size: 12px; }
+
+.map-panel { position: relative; }
+.map-toolbar {
+  padding: 7px 10px; display: flex; align-items: center; gap: 7px; flex-wrap: wrap;
+  border-bottom: 1px solid var(--line); background: #f8fbff; font-size: 12px;
+}
+#map { flex: 1; min-height: 280px; background: #d9e3e7; }
+.map-footer {
+  padding: 6px 12px; border-top: 1px solid var(--line); font-size: 11px; color: #53647d;
+  display: flex; gap: 12px; align-items: center; flex-wrap: wrap; background: #fff;
+}
+.legend { display: inline-flex; align-items: center; gap: 4px; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 3px; }
+.region-bubble {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  border-radius: 50%; background: rgba(37, 99, 235, 0.9); color: #fff; font-weight: 700;
+  border: 2.5px solid #fff; box-shadow: 0 3px 10px rgba(15, 23, 42, 0.3);
+  cursor: pointer; transition: transform 0.15s ease, background 0.15s ease; text-align: center; line-height: 1.1;
+}
+.region-bubble:hover { transform: scale(1.1); background: rgba(29, 78, 216, 0.98); }
+.region-bubble.zero { background: rgba(148, 163, 184, 0.85); }
+.region-bubble .rb-cnt { font-size: 13px; }
+.region-bubble .rb-nm { font-size: 10px; font-weight: 600; margin-top: 1px; white-space: nowrap; }
+.detail-bar {
+  position: absolute; bottom: 42px; right: 12px; z-index: 500;
+  background: rgba(255, 255, 255, 0.96); border: 1px solid #cbd5e1; border-radius: 9px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, .16); padding: 10px 13px; max-width: 300px; font-size: 12px;
+  display: none;
+}
+.detail-bar.show { display: block; }
+.detail-bar h3 { margin: 0 0 5px; font-size: 13.5px; color: var(--navy); }
+.detail-bar .close-btn {
+  float: right; border: 0; background: transparent; padding: 0 4px; font-size: 15px; color: #64748b; cursor: pointer;
+}
+@media (max-width: 780px) {
+  body { overflow: auto; }
+  .layout { grid-template-columns: 1fr; height: auto; }
+  .left { max-height: 46vh; }
+  .map-panel { height: 60vh; }
+}
+</style>
+</head>
+<body>
+
+<header class="brand">
+  <div>
+    <h1>전국 상권 <span style="color:#8cc4ff">× CELL_ID</span> 조회</h1>
+    <small>검색 전용 뷰어 · 50m 격자 · VWorld / OpenStreetMap</small>
+  </div>
+  <div class="top-actions">
+    <label class="import-label">📂 Excel 직접 열기<input id="xlsxInput" type="file" accept=".xlsx" hidden></label>
+    <button type="button" id="reloadBtn" class="primary">market_list.xlsx 불러오기</button>
+    <button type="button" id="resetBtn">검색 초기화</button>
+  </div>
+</header>
+
+<div id="notice" class="notice" role="status" aria-live="polite">market_list.xlsx 파일을 불러오는 중입니다...</div>
+
+<main class="layout">
+  <aside class="panel left">
+    <div class="panel-heading">상권 검색 <span class="muted" id="listCount">0 / 0</span></div>
+    <div class="content">
+      <div class="section">
+        <label for="sidoFilter">시도</label>
+        <select id="sidoFilter"><option value="">전체 시도</option></select>
+        <div class="row">
+          <div>
+            <label for="sigunguFilter">시군구</label>
+            <select id="sigunguFilter"><option value="">전체 시군구</option></select>
+          </div>
+          <div>
+            <label for="typeFilter">상권 유형</label>
+            <select id="typeFilter"><option value="">전체 유형</option></select>
+          </div>
+        </div>
+        <label for="query">상권명 또는 ID 검색</label>
+        <input id="query" placeholder="이름 / ID 입력">
+      </div>
+
+      <div class="stats">
+        <div>전체 상권: <b id="siteTotal">0</b>개</div>
+        <div>셀연결 상권: <b id="linkedSiteTotal">0</b>개 (연결행 <b id="cellTotal">0</b>건)</div>
+        <div>위치확인 상권: <b id="locatedSiteTotal">0</b>개</div>
+        <div>업데이트 일시: <b id="updatedAt">-</b></div>
+      </div>
+
+      <div class="site-list" id="siteList">
+        <div class="empty">데이터를 불러오는 중입니다.</div>
+      </div>
+    </div>
+  </aside>
+
+  <section class="panel map-panel">
+    <div class="map-toolbar">
+      <button type="button" id="viewAllBtn">조회 상권 전체 보기</button>
+      <button type="button" id="viewOneBtn">선택 상권 집중 보기</button>
+      <span id="mapStatus" class="muted">전국 시도별 분포 표시 대기 중</span>
+    </div>
+    <div id="map" aria-label="전국 상권 조회 지도"></div>
+    <div id="detailBar" class="detail-bar">
+      <button class="close-btn" id="closeDetail" title="닫기">×</button>
+      <h3 id="detailName">-</h3>
+      <div id="detailBody"></div>
+    </div>
+    <div class="map-footer">
+      <span class="legend"><i class="dot" style="background:#2563eb"></i>시도/시군구 개수</span>
+      <span class="legend"><i class="dot" style="background:#16a34a"></i>연결 CELL_ID 격자 (50m)</span>
+      <span class="legend">● 실선: 확정 좌표 / ◌ 점선: CELL 기반 추정 좌표</span>
+    </div>
+  </section>
+</main>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+'use strict';
+
+const TARGET_XLSX = 'market_list.xlsx';
+const MASTER_COLS = ['TOUR_SITE_ID', 'TOUR_SITE_NM', 'TOUR_SITE_TYPE', 'ADDR', 'SIDO_NM', 'SIGUNGU_NM', 'ADMI_NM'];
+const LINK_COLS = ['TOUR_SITE_ID', 'CELL_ID'];
+const SPACE_COLS = ['TOUR_SITE_ID', 'LATITUDE', 'LONGITUDE', 'GEOMETRY', '위치 확인 상태'];
+
+const SIDO_CENTERS = {
+  '서울특별시': [37.5665, 126.9780], '부산광역시': [35.1796, 129.0756],
+  '대구광역시': [35.8714, 128.6014], '인천광역시': [37.4563, 126.7052],
+  '광주광역시': [35.1595, 126.8526], '대전광역시': [36.3504, 127.3845],
+  '울산광역시': [35.5384, 129.3114], '세종특별자치시': [36.4800, 127.2890],
+  '경기도': [37.4138, 127.5183], '강원특별자치도': [37.8228, 128.1555],
+  '강원도': [37.8228, 128.1555], '충청북도': [36.6357, 127.4917],
+  '충청남도': [36.5184, 126.8000], '전북특별자치도': [35.7175, 127.1530],
+  '전라북도': [35.7175, 127.1530], '전라남도': [34.8679, 126.9910],
+  '광주전남통합특별시': [35.0160, 126.9000],
+  '경상북도': [36.4919, 128.8889], '경상남도': [35.4606, 128.2132],
+  '제주특별자치도': [33.4996, 126.5312]
+};
+
+const $ = id => document.getElementById(id);
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const isCellId = v => /^\d+$/.test(String(v)) && Number.isSafeInteger(Number(v)) && Number(v) >= 0;
+
+function note(msg, cls = '') {
+  const el = $('notice');
+  el.textContent = msg;
+  el.className = 'notice ' + cls;
+}
+
+function formatDateTime(d) {
+  if (!d || isNaN(d.getTime())) return '-';
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  const hh = String(d.getHours()).padStart(2, '0');
+  const mi = String(d.getMinutes()).padStart(2, '0');
+  return `${mm}월 ${dd}일 ${hh}시 ${mi}분`;
+}
+
+// EPSG:5179 (Korea 2000 Unified CS) -> WGS84
+function meridianArc(phi) {
+  const e2 = 0.00669438002290, e4 = e2 * e2, e6 = e4 * e2, a = 6378137;
+  const A0 = 1 - e2 / 4 - 3 * e4 / 64 - 5 * e6 / 256;
+  const A2 = 3 / 8 * (e2 + e4 / 4 + 15 * e6 / 128);
+  const A4 = 15 / 256 * (e4 + 3 * e6 / 4);
+  const A6 = 35 * e6 / 3072;
+  return a * (A0 * phi - A2 * Math.sin(2 * phi) + A4 * Math.sin(4 * phi) - A6 * Math.sin(6 * phi));
+}
+
+function tmToWgs84(xEast, yNorth) {
+  const a = 6378137, e2 = 0.00669438002290, ep2 = e2 / (1 - e2), k = 0.9996;
+  const phi0 = 38 * Math.PI / 180, lam0 = 127.5 * Math.PI / 180;
+  const x = (xEast - 1000000) / k, y = (yNorth - 2000000) / k + meridianArc(phi0);
+  const A0 = 1 - e2 / 4 - 3 * e2 * e2 / 64 - 5 * e2 * e2 * e2 / 256;
+  const mu = y / (a * A0), e1 = (1 - Math.sqrt(1 - e2)) / (1 + Math.sqrt(1 - e2));
+  const e12 = e1 * e1, e13 = e12 * e1, e14 = e12 * e12;
+  const phi1 = mu + (3 * e1 / 2 - 27 * e13 / 32) * Math.sin(2 * mu) + (21 * e12 / 16 - 55 * e14 / 32) * Math.sin(4 * mu) + 151 * e13 / 96 * Math.sin(6 * mu) + 1097 * e14 / 512 * Math.sin(8 * mu);
+  const N1 = a / Math.sqrt(1 - e2 * Math.sin(phi1) * Math.sin(phi1));
+  const R1 = a * (1 - e2) / Math.pow(1 - e2 * Math.sin(phi1) * Math.sin(phi1), 1.5);
+  const T1 = Math.tan(phi1) * Math.tan(phi1), C1 = ep2 * Math.cos(phi1) * Math.cos(phi1);
+  const D = x / N1, D2 = D * D, D3 = D2 * D, D4 = D2 * D2, D5 = D4 * D, D6 = D3 * D3;
+  const lat = phi1 - N1 * Math.tan(phi1) / R1 * (D2 / 2 - (5 + 3 * T1 + 10 * C1 - 4 * C1 * C1 - 9 * ep2) * D4 / 24 + (61 + 90 * T1 + 298 * C1 + 45 * T1 * T1 - 252 * ep2 - 3 * C1 * C1) * D6 / 720);
+  const lon = lam0 + (D - (1 + 2 * T1 + C1) * D3 / 6 + (5 - 2 * C1 + 28 * T1 - 3 * C1 * C1 + 8 * ep2 + 24 * T1 * T1) * D5 / 120) / Math.cos(phi1);
+  return { lon: lon * 180 / Math.PI, lat: lat * 180 / Math.PI };
+}
+
+function cellCenter(id) {
+  const n = Number(id), col = Math.floor(n / 15999), row = n - col * 15999;
+  const pt = tmToWgs84(700000 + (col + 0.5) * 50, 1300000 + (row + 0.5) * 50);
+  return { id: String(id), x: pt.lon, y: pt.lat };
+}
+
+function cellBounds(r) {
+  const dlat = 25 / 110540, dlon = 25 / (111320 * Math.cos(r.y * Math.PI / 180));
+  return [[r.y - dlat, r.x - dlon], [r.y + dlat, r.x + dlon]];
+}
+
+// Map initialization
+const map = L.map('map', { scrollWheelZoom: true, preferCanvas: true }).setView([36.35, 127.8], 7);
+const vworldTiles = L.tileLayer('https://xdworld.vworld.kr/2d/Base/service/{z}/{x}/{y}.png', {
+  maxNativeZoom: 19, maxZoom: 21, attribution: '© VWorld'
+}).addTo(map);
+const osmTiles = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19, attribution: '© OpenStreetMap'
+});
+L.control.layers({ 'VWorld (기본)': vworldTiles, 'OpenStreetMap': osmTiles }, null, { collapsed: true }).addTo(map);
+
+const bubbleLayer = L.layerGroup().addTo(map);
+const markerLayer = L.layerGroup().addTo(map);
+const cellLayer = L.layerGroup().addTo(map);
+
+let sites = [], links = {}, spaces = {};
+let selectedId = '', viewMode = 'all', zoomLockUntil = 0;
+
+function lockZoom(ms = 900) { zoomLockUntil = Date.now() + ms; }
+function siteById(id) { return sites.find(s => s.TOUR_SITE_ID === id); }
+function linkedCells(id) { return links[id] || []; }
+
+function colorFor(typeStr) {
+  if (!typeStr) return '#2563eb';
+  if (typeStr.includes('활성화')) return '#16a34a';
+  if (typeStr.includes('전통') || typeStr.includes('시장')) return '#ea580c';
+  if (typeStr.includes('대규모') || typeStr.includes('점포')) return '#9333ea';
+  return '#2563eb';
+}
+
+function sitePosition(id) {
+  const p = spaces[id];
+  if (p && p.LATITUDE !== '' && p.LONGITUDE !== '' && Number.isFinite(+p.LATITUDE) && Number.isFinite(+p.LONGITUDE)) {
+    return { lat: +p.LATITUDE, lon: +p.LONGITUDE, estimated: false };
+  }
+  const pts = linkedCells(id).filter(isCellId).slice(0, 1500).map(cellCenter)
+    .filter(r => Number.isFinite(r.x) && Number.isFinite(r.y) && r.y > 32 && r.y < 40 && r.x > 123 && r.x < 133);
+  if (!pts.length) return null;
+  pts.sort((a, b) => a.x - b.x);
+  const lon = pts[Math.floor(pts.length / 2)].x;
+  pts.sort((a, b) => a.y - b.y);
+  const lat = pts[Math.floor(pts.length / 2)].y;
+  return { lat, lon, estimated: true };
+}
+
+function filterSites() {
+  const q = $('query').value.trim().toLowerCase();
+  const sido = $('sidoFilter').value;
+  const sg = $('sigunguFilter').value;
+  const typ = $('typeFilter').value;
+  return sites.filter(s =>
+    (!sido || s.SIDO_NM === sido) &&
+    (!sg || s.SIGUNGU_NM === sg) &&
+    (!typ || s.TOUR_SITE_TYPE === typ) &&
+    (!q || s.TOUR_SITE_ID.toLowerCase().includes(q) || s.TOUR_SITE_NM.toLowerCase().includes(q))
+  );
+}
+
+function updateFilters() {
+  const sv = $('sidoFilter').value;
+  const tv = $('typeFilter').value;
+  const sd = [...new Set(sites.map(s => s.SIDO_NM))].filter(Boolean).sort();
+  const types = [...new Set(sites.map(s => s.TOUR_SITE_TYPE))].filter(Boolean).sort();
+  $('sidoFilter').innerHTML = '<option value="">전체 시도</option>' + sd.map(s => `<option value="${esc(s)}">${esc(s)}</option>`).join('');
+  $('sidoFilter').value = sd.includes(sv) ? sv : '';
+  $('typeFilter').innerHTML = '<option value="">전체 유형</option>' + types.map(t => `<option value="${esc(t)}">${esc(t)}</option>`).join('');
+  $('typeFilter').value = types.includes(tv) ? tv : '';
+  updateSggOptions();
+}
+
+function updateSggOptions() {
+  const sido = $('sidoFilter').value;
+  const cur = $('sigunguFilter').value;
+  const gs = [...new Set(sites.filter(s => !sido || s.SIDO_NM === sido).map(s => s.SIGUNGU_NM))].filter(Boolean).sort();
+  $('sigunguFilter').innerHTML = '<option value="">전체 시군구</option>' + gs.map(g => `<option value="${esc(g)}">${esc(g)}</option>`).join('');
+  $('sigunguFilter').value = gs.includes(cur) ? cur : '';
+}
+
+function updateStats() {
+  const linkedSites = sites.filter(s => linkedCells(s.TOUR_SITE_ID).length > 0).length;
+  const totalCells = Object.values(links).reduce((acc, a) => acc + a.length, 0);
+  const located = sites.filter(s => {
+    const p = spaces[s.TOUR_SITE_ID];
+    return p && p.LATITUDE !== '' && p.LONGITUDE !== '' && Number.isFinite(+p.LATITUDE) && Number.isFinite(+p.LONGITUDE);
+  }).length;
+  $('siteTotal').textContent = sites.length.toLocaleString();
+  $('linkedSiteTotal').textContent = linkedSites.toLocaleString();
+  $('cellTotal').textContent = totalCells.toLocaleString();
+  $('locatedSiteTotal').textContent = located.toLocaleString();
+}
+
+function renderList() {
+  const arr = filterSites();
+  $('listCount').textContent = `${arr.length.toLocaleString()} / ${sites.length.toLocaleString()}`;
+  const MAX = 200;
+  const slice = arr.slice(0, MAX);
+  if (!slice.length) {
+    $('siteList').innerHTML = '<div class="empty">검색 조건에 맞는 상권이 없습니다.</div>';
+    return;
+  }
+  $('siteList').innerHTML = slice.map(s => {
+    const cCount = linkedCells(s.TOUR_SITE_ID).length;
+    const hasCoord = spaces[s.TOUR_SITE_ID]?.LATITUDE !== '' && spaces[s.TOUR_SITE_ID]?.LATITUDE != null;
+    return `<button class="site-item ${selectedId === s.TOUR_SITE_ID ? 'active' : ''}" data-id="${esc(s.TOUR_SITE_ID)}">
+      <div class="site-name">${esc(s.TOUR_SITE_NM)}</div>
+      <div class="muted">${esc(s.TOUR_SITE_ID)} · ${esc(s.TOUR_SITE_TYPE || '-')} · 셀 ${cCount.toLocaleString()}개 ${hasCoord ? '📍' : ''}</div>
+    </button>`;
+  }).join('') + (arr.length > MAX ? `<div class="empty">상위 ${MAX}개만 표시됩니다. 필터를 좁혀 검색하세요.</div>` : '');
+}
+
+function showDetail(s) {
+  if (!s) {
+    $('detailBar').classList.remove('show');
+    return;
+  }
+  const p = spaces[s.TOUR_SITE_ID] || {};
+  const cells = linkedCells(s.TOUR_SITE_ID);
+  $('detailName').textContent = s.TOUR_SITE_NM;
+  $('detailBody').innerHTML = `
+    <div><b>ID:</b> ${esc(s.TOUR_SITE_ID)}</div>
+    <div><b>유형:</b> ${esc(s.TOUR_SITE_TYPE || '-')}</div>
+    <div><b>지역:</b> ${esc(s.SIDO_NM)} ${esc(s.SIGUNGU_NM)} ${esc(s.ADMI_NM || '')}</div>
+    ${s.ADDR ? `<div><b>주소:</b> ${esc(s.ADDR)}</div>` : ''}
+    <div><b>연결 CELL_ID:</b> ${cells.length.toLocaleString()}개</div>
+    ${p.LATITUDE && p.LONGITUDE ? `<div><b>좌표:</b> ${(+p.LATITUDE).toFixed(5)}, ${(+p.LONGITUDE).toFixed(5)}</div>` : ''}
+  `;
+  $('detailBar').classList.add('show');
+}
+
+function bubbleSize(cnt) {
+  if (cnt <= 0) return 38;
+  return Math.min(70, Math.max(40, 34 + Math.round(Math.log10(cnt + 1) * 14)));
+}
+
+function makeBubble(ll, label, cnt, onClick) {
+  const sz = bubbleSize(cnt);
+  const icon = L.divIcon({
+    className: '',
+    html: `<div class="region-bubble ${cnt === 0 ? 'zero' : ''}" style="width:${sz}px;height:${sz}px;">
+             <span class="rb-cnt">${cnt.toLocaleString()}</span>
+             <span class="rb-nm">${esc(label)}</span>
+           </div>`,
+    iconSize: [sz, sz],
+    iconAnchor: [sz / 2, sz / 2]
+  });
+  const m = L.marker(ll, { icon }).addTo(bubbleLayer);
+  m.on('click', e => { L.DomEvent.stopPropagation(e); onClick(); });
+}
+
+function renderMap(fit = true) {
+  bubbleLayer.clearLayers();
+  markerLayer.clearLayers();
+  cellLayer.clearLayers();
+
+  if (!sites.length) return;
+  const sido = $('sidoFilter').value;
+  const sgg = $('sigunguFilter').value;
+  const q = $('query').value.trim();
+  const filtered = filterSites();
+
+  // 1) 검색어 없거나 시군구 미선택 + 전체 보기 모드 -> 시도/시군구 원형 개수 표시
+  if (!q && !sido && viewMode === 'all') {
+    const counts = {}, coords = {};
+    Array.from($('sidoFilter').options).forEach(o => { if (o.value) counts[o.value] = 0; });
+    filtered.forEach(s => {
+      counts[s.SIDO_NM] = (counts[s.SIDO_NM] || 0) + 1;
+      const pos = sitePosition(s.TOUR_SITE_ID);
+      if (pos) {
+        if (!coords[s.SIDO_NM]) coords[s.SIDO_NM] = { lat: 0, lon: 0, n: 0 };
+        coords[s.SIDO_NM].lat += pos.lat; coords[s.SIDO_NM].lon += pos.lon; coords[s.SIDO_NM].n++;
+      }
+    });
+    Object.keys(counts).forEach(sd => {
+      const ll = coords[sd] ? [coords[sd].lat / coords[sd].n, coords[sd].lon / coords[sd].n] : SIDO_CENTERS[sd];
+      if (!ll) return;
+      const shortNm = sd.replace(/(특별시|광역시|특별자치시|특별자치도|도)$/, '');
+      makeBubble(ll, shortNm, counts[sd], () => {
+        lockZoom(900);
+        $('sidoFilter').value = sd;
+        updateSggOptions();
+        renderList();
+        renderMap(true);
+      });
+    });
+    if (fit) { lockZoom(900); map.setView([36.35, 127.8], 7); }
+    $('mapStatus').textContent = `전국 시도별 분포 (총 ${filtered.length.toLocaleString()}개) · 시도를 클릭하면 시군구로 이동합니다.`;
+    return;
+  }
+
+  if (!q && sido && !sgg && viewMode === 'all') {
+    const counts = {}, coords = {};
+    Array.from($('sigunguFilter').options).forEach(o => { if (o.value) counts[o.value] = 0; });
+    filtered.forEach(s => {
+      counts[s.SIGUNGU_NM] = (counts[s.SIGUNGU_NM] || 0) + 1;
+      const pos = sitePosition(s.TOUR_SITE_ID);
+      if (pos) {
+        if (!coords[s.SIGUNGU_NM]) coords[s.SIGUNGU_NM] = { lat: 0, lon: 0, n: 0 };
+        coords[s.SIGUNGU_NM].lat += pos.lat; coords[s.SIGUNGU_NM].lon += pos.lon; coords[s.SIGUNGU_NM].n++;
+      }
+    });
+    const bounds = [];
+    const fallback = SIDO_CENTERS[sido] || [36.35, 127.8];
+    let zIdx = 0;
+    Object.keys(counts).forEach(g => {
+      let ll;
+      if (coords[g]) ll = [coords[g].lat / coords[g].n, coords[g].lon / coords[g].n];
+      else {
+        const ang = (zIdx++) * 0.7;
+        ll = [fallback[0] + Math.sin(ang) * 0.08, fallback[1] + Math.cos(ang) * 0.1];
+      }
+      bounds.push(ll);
+      makeBubble(ll, g, counts[g], () => {
+        lockZoom(1200);
+        $('sigunguFilter').value = g;
+        renderList();
+        renderMap(true);
+      });
+    });
+    if (fit && bounds.length) { lockZoom(1200); map.fitBounds(bounds, { padding: [45, 45], maxZoom: 11 }); }
+    $('mapStatus').textContent = `${sido} 시군구별 분포 (총 ${filtered.length.toLocaleString()}개) · 시군구를 클릭하면 개별 상권이 표시됩니다.`;
+    return;
+  }
+
+  // 2) 상세 상권 마커 및 선택 상권의 CELL_ID 격자 표시
+  const visible = (viewMode === 'selected' && selectedId) ? filtered.filter(s => s.TOUR_SITE_ID === selectedId) : filtered;
+  const pts = [];
+  visible.forEach(s => {
+    const p = sitePosition(s.TOUR_SITE_ID);
+    if (!p) return;
+    pts.push([p.lat, p.lon]);
+    const isSel = selectedId === s.TOUR_SITE_ID;
+    const m = L.circleMarker([p.lat, p.lon], {
+      radius: isSel ? 10 : 7,
+      color: '#fff',
+      weight: 2,
+      fillColor: colorFor(s.TOUR_SITE_TYPE),
+      fillOpacity: p.estimated ? 0.55 : 0.92,
+      dashArray: p.estimated ? '3 3' : null
+    });
+    m.bindTooltip(`<b>${esc(s.TOUR_SITE_NM)}</b><br>${esc(s.TOUR_SITE_ID)} · 셀 ${linkedCells(s.TOUR_SITE_ID).length}개${p.estimated ? ' (추정)' : ''}`);
+    m.on('click', e => { L.DomEvent.stopPropagation(e); selectSite(s.TOUR_SITE_ID, true); });
+    m.addTo(markerLayer);
+  });
+
+  if (selectedId) {
+    const cells = linkedCells(selectedId);
+    const drawn = new Set();
+    for (const id of cells) {
+      if (drawn.has(id) || !isCellId(id)) continue;
+      drawn.add(id);
+      if (drawn.size > 3000) break;
+      const r = cellCenter(id);
+      if (!Number.isFinite(r.x) || !Number.isFinite(r.y)) continue;
+      L.rectangle(cellBounds(r), {
+        color: '#16a34a', weight: 1, fillColor: '#22c55e', fillOpacity: 0.22
+      }).bindTooltip(`CELL_ID: ${esc(id)}`).addTo(cellLayer);
+    }
+  }
+
+  if (fit && pts.length) {
+    lockZoom(1200);
+    if (pts.length === 1) map.setView(pts[0], 15);
+    else map.fitBounds(L.latLngBounds(pts).pad(0.18), { maxZoom: 15 });
+  }
+  $('mapStatus').textContent = `상권 ${visible.length.toLocaleString()}개 표시 중 · 마커 클릭 시 연결된 50m CELL_ID 격자 표시`;
+}
+
+function selectSite(id, focus = false) {
+  const s = siteById(id);
+  if (!s) return;
+  selectedId = id;
+  showDetail(s);
+  renderList();
+  renderMap(false);
+  if (focus) {
+    const p = sitePosition(id);
+    if (p) { lockZoom(1000); map.flyTo([p.lat, p.lon], Math.max(map.getZoom(), 15)); }
+  }
+}
+
+// XLSX Parsing (JSZip)
+function parseSheetXml(xml, strings) {
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const rows = [];
+  for (const row of doc.getElementsByTagName('row')) {
+    const arr = [];
+    for (const cell of row.getElementsByTagName('c')) {
+      const addr = cell.getAttribute('r') || '', m = addr.match(/^([A-Z]+)/);
+      if (!m) continue;
+      let col = 0;
+      for (const k of m[1]) col = col * 26 + k.charCodeAt(0) - 64;
+      let text = '';
+      const v = cell.getElementsByTagName('v')[0], is = cell.getElementsByTagName('is')[0];
+      if (cell.getAttribute('t') === 'inlineStr' && is) text = is.textContent;
+      else if (v) text = cell.getAttribute('t') === 's' ? (strings[+v.textContent] ?? '') : v.textContent;
+      else if (cell.getAttribute('t') === 'str') text = v?.textContent || '';
+      arr[col - 1] = text;
+    }
+    rows.push(arr.map(x => x ?? ''));
+  }
+  return rows;
+}
+
+function rowsFromSheet(grid) {
+  if (!grid.length) return [];
+  const headers = grid[0].map(x => String(x ?? '').trim());
+  return grid.slice(1).filter(r => r.some(x => String(x ?? '').trim()))
+    .map(r => Object.fromEntries(headers.map((h, i) => [h, String(r[i] ?? '').trim()])));
+}
+
+async function readXlsx(blobOrFile) {
+  const buf = await blobOrFile.arrayBuffer();
+  const zip = await JSZip.loadAsync(new Uint8Array(buf));
+  const wbFile = zip.file('xl/workbook.xml'), relFile = zip.file('xl/_rels/workbook.xml.rels');
+  if (!wbFile || !relFile) throw Error('올바른 XLSX 형식이 아닙니다.');
+  const wb = new DOMParser().parseFromString(await wbFile.async('string'), 'application/xml');
+  const rel = new DOMParser().parseFromString(await relFile.async('string'), 'application/xml');
+  const paths = {};
+  for (const r of rel.getElementsByTagName('Relationship')) {
+    const t = r.getAttribute('Target');
+    paths[r.getAttribute('Id')] = t?.startsWith('/') ? t.replace(/^\//, '') : 'xl/' + (t || '').replace(/^\.\.\//, '');
+  }
+  let strings = [];
+  if (zip.file('xl/sharedStrings.xml')) {
+    const sdoc = new DOMParser().parseFromString(await zip.file('xl/sharedStrings.xml').async('string'), 'application/xml');
+    strings = [...sdoc.getElementsByTagName('si')].map(si => si.textContent);
+  }
+  const out = {};
+  for (const s of wb.getElementsByTagName('sheet')) {
+    const id = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+    const target = paths[id];
+    if (target && zip.file(target)) out[s.getAttribute('name')] = parseSheetXml(await zip.file(target).async('string'), strings);
+  }
+  return out;
+}
+
+function applyTables(tables, updatedDate) {
+  if (!tables['관광지마스터'] || !tables['관광지셀마스터']) {
+    throw Error('필수 시트(관광지마스터, 관광지셀마스터)가 없습니다.');
+  }
+  const m = rowsFromSheet(tables['관광지마스터']);
+  const l = rowsFromSheet(tables['관광지셀마스터']);
+  const sp = rowsFromSheet(tables['관광지공간정보'] || []);
+
+  const newSites = [], newLinks = {}, newSpaces = {}, idSet = new Set();
+  for (const item of m) {
+    const s = Object.fromEntries(MASTER_COLS.map(k => [k, item[k] || '']));
+    if (!s.TOUR_SITE_ID || idSet.has(s.TOUR_SITE_ID)) continue;
+    idSet.add(s.TOUR_SITE_ID);
+    newSites.push(s);
+    newLinks[s.TOUR_SITE_ID] = [];
+  }
+  for (const row of l) {
+    const id = row.TOUR_SITE_ID, cell = String(row.CELL_ID ?? '').trim();
+    if (idSet.has(id) && isCellId(cell)) newLinks[id].push(cell);
+  }
+  for (const item of sp) {
+    if (idSet.has(item.TOUR_SITE_ID)) newSpaces[item.TOUR_SITE_ID] = Object.fromEntries(SPACE_COLS.map(k => [k, item[k] ?? '']));
+  }
+
+  sites = newSites;
+  links = newLinks;
+  spaces = newSpaces;
+  selectedId = '';
+  viewMode = 'all';
+  showDetail(null);
+
+  updateFilters();
+  updateStats();
+  renderList();
+  renderMap(true);
+  $('updatedAt').textContent = formatDateTime(updatedDate || new Date());
+  note(`불러오기 완료: 상권 ${sites.length.toLocaleString()}개 · 연결행 ${Object.values(links).reduce((a, b) => a + b.length, 0).toLocaleString()}건`, 'good');
+}
+
+async function loadMarketXlsxAuto() {
+  note(`${TARGET_XLSX} 파일을 자동으로 불러오는 중입니다...`);
+  try {
+    const res = await fetch(`${TARGET_XLSX}?t=${Date.now()}`, { cache: 'no-store' });
+    if (!res.ok) throw Error(`HTTP ${res.status}`);
+    const blob = await res.blob();
+    const tables = await readXlsx(blob);
+    const lm = res.headers.get('last-modified');
+    applyTables(tables, lm ? new Date(lm) : new Date());
+  } catch (err) {
+    console.warn('자동 로드 실패:', err);
+    $('siteList').innerHTML = `<div class="empty">${TARGET_XLSX} 파일을 찾을 수 없거나 로컬 보안 제한으로 자동 로드하지 못했습니다.<br>상단 <b>📂 Excel 직접 열기</b>로 선택해 주세요.</div>`;
+    note(`${TARGET_XLSX} 자동 로드 실패 (${err.message}). 상단 [📂 Excel 직접 열기] 버튼을 눌러 파일을 선택해 주세요.`, 'bad');
+  }
+}
+
+// Events
+$('sidoFilter').onchange = () => { viewMode = 'all'; updateSggOptions(); renderList(); renderMap(true); };
+$('sigunguFilter').onchange = () => { viewMode = 'all'; renderList(); renderMap(true); };
+$('typeFilter').onchange = () => { renderList(); renderMap(false); };
+$('query').oninput = () => { viewMode = 'all'; renderList(); renderMap(false); };
+$('siteList').onclick = e => {
+  const btn = e.target.closest('[data-id]');
+  if (btn) selectSite(btn.dataset.id, true);
+};
+$('viewAllBtn').onclick = () => { viewMode = 'all'; renderMap(true); };
+$('viewOneBtn').onclick = () => {
+  if (!selectedId) return alert('목록이나 지도에서 상권을 먼저 선택하세요.');
+  viewMode = 'selected';
+  renderMap(true);
+};
+$('closeDetail').onclick = () => showDetail(null);
+$('resetBtn').onclick = () => {
+  $('sidoFilter').value = '';
+  updateSggOptions();
+  $('typeFilter').value = '';
+  $('query').value = '';
+  selectedId = '';
+  viewMode = 'all';
+  showDetail(null);
+  renderList();
+  renderMap(true);
+};
+$('reloadBtn').onclick = loadMarketXlsxAuto;
+$('xlsxInput').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const tables = await readXlsx(file);
+    applyTables(tables, file.lastModified ? new Date(file.lastModified) : new Date());
+  } catch (err) {
+    alert('Excel 불러오기 실패: ' + err.message);
+  } finally {
+    e.target.value = '';
+  }
+};
+
+// Zoom-out auto drill-up
+map.on('zoomend', () => {
+  if (Date.now() < zoomLockUntil) return;
+  const z = map.getZoom();
+  if (z <= 7 && ($('sidoFilter').value || $('sigunguFilter').value) && !$('query').value.trim()) {
+    lockZoom(900);
+    $('sidoFilter').value = '';
+    updateSggOptions();
+    viewMode = 'all';
+    renderList();
+    renderMap(false);
+  } else if (z <= 10 && $('sidoFilter').value && $('sigunguFilter').value && !$('query').value.trim()) {
+    lockZoom(900);
+    $('sigunguFilter').value = '';
+    viewMode = 'all';
+    renderList();
+    renderMap(false);
+  }
+});
+
+window.addEventListener('DOMContentLoaded', loadMarketXlsxAuto);
+</script>
+</body>
+</html>
